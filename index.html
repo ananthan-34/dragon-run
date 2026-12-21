@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+          <h4>ANANTHAN GAME </h4>
+          <h6> Welcome to my game enjoy your life and enjoy the moment</h6>
+</head>
+      
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dragon Runner</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #1a1a2e;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+        h1 {
+            margin-bottom: 5px;
+            color: #ff9f1c;
+            letter-spacing: 2px;
+        }
+        p {
+            margin-top: 0;
+            margin-bottom: 15px;
+            color: #a8b2d1;
+            font-size: 14px;
+        }
+        canvas {
+            background: linear-gradient(to bottom, #16213e, #0f3460);
+            border: 3px solid #e94560;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🐉 DRAGON RUNNER</h1>
+    <p>Press <b>SPACE</b> or <b>UP</b> to Jump | Press <b>F</b> to Breathe Fire</p>
+    <canvas id="gameCanvas" width="800" height="300"></canvas>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        // Game state
+        let gameSpeed = 5;
+        let score = 0;
+        let highScore = 0;
+        let isGameOver = false;
+        let frame = 0;
+
+        // Dragon (Player)
+        const dragon = {
+            x: 60,
+            y: 210,
+            width: 45,
+            height: 40,
+            dy: 0,
+            jumpPower: -11.5,
+            gravity: 0.6,
+            grounded: true,
+            fireCooldown: 0
+        };
+
+        // Arrays for obstacles and fireballs
+        let obstacles = [];
+        let fireballs = [];
+
+        // Controls
+        document.addEventListener("keydown", (e) => {
+            if (isGameOver && (e.code === "Space" || e.code === "Enter")) {
+                resetGame();
+                return;
+            }
+            if ((e.code === "Space" || e.code === "ArrowUp") && dragon.grounded) {
+                dragon.dy = dragon.jumpPower;
+                dragon.grounded = false;
+            }
+            if (e.code === "KeyF" && dragon.fireCooldown <= 0 && !isGameOver) {
+                shootFire();
+            }
+        });
+
+        function shootFire() {
+            fireballs.push({
+                x: dragon.x + dragon.width,
+                y: dragon.y + 15,
+                radius: 8,
+                speed: 9
+            });
+            dragon.fireCooldown = 35; // Cooldown frames
+        }
+
+        function spawnObstacle() {
+            // Randomly spawn either a Rock (must jump) or a Knight (can jump or burn)
+            const type = Math.random() > 0.45 ? "knight" : "rock";
+            obstacles.push({
+                x: canvas.width,
+                y: type === "knight" ? 205 : 225,
+                width: type === "knight" ? 30 : 35,
+                height: type === "knight" ? 45 : 25,
+                type: type
+            });
+        }
+
+        function resetGame() {
+            obstacles = [];
+            fireballs = [];
+            score = 0;
+            gameSpeed = 5;
+            dragon.y = 210;
+            dragon.dy = 0;
+            isGameOver = false;
+            animate();
+        }
+
+        function drawDragon() {
+            // Body
+            ctx.fillStyle = "#e94560";
+            ctx.fillRect(dragon.x, dragon.y + 10, 35, 25);
+            // Head
+            ctx.fillRect(dragon.x + 25, dragon.y, 22, 20);
+            // Eye
+            ctx.fillStyle = "#ffbe0b";
+            ctx.fillRect(dragon.x + 38, dragon.y + 4, 5, 5);
+            // Wing (flaps slightly)
+            ctx.fillStyle = "#ff9f1c";
+            const wingY = (Math.floor(frame / 8) % 2 === 0) ? dragon.y + 2 : dragon.y + 12;
+            ctx.fillRect(dragon.x + 8, wingY, 15, 10);
+            // Tail
+            ctx.fillStyle = "#e94560";
+            ctx.fillRect(dragon.x - 12, dragon.y + 18, 12, 8);
+        }
+
+        function drawObstacles() {
+            obstacles.forEach(obs => {
+                if (obs.type === "rock") {
+                    ctx.fillStyle = "#8d99ae";
+                    ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                } else {
+                    // Knight Armor
+                    ctx.fillStyle = "#edf2f4";
+                    ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                    // Knight Visor
+                    ctx.fillStyle = "#2b2d42";
+                    ctx.fillRect(obs.x + 4, obs.y + 8, 15, 5);
+                    // Red Plume
+                    ctx.fillStyle = "#ef233c";
+                    ctx.fillRect(obs.x + 8, obs.y - 6, 12, 6);
+                }
+            });
+        }
+
+        function drawFireballs() {
+            fireballs.forEach(fb => {
+                ctx.beginPath();
+                ctx.arc(fb.x, fb.y, fb.radius, 0, Math.PI * 2);
+                ctx.fillStyle = "#ff9f1c";
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(fb.x, fb.y, fb.radius / 2, 0, Math.PI * 2);
+                ctx.fillStyle = "#ffffff";
+                ctx.fill();
+            });
+        }
+
+        function update() {
+            frame++;
+            score += 0.15;
+            if (dragon.fireCooldown > 0) dragon.fireCooldown--;
+
+            // Gradually increase speed
+            if (frame % 300 === 0) gameSpeed += 0.4;
+
+            // Dragon Physics
+            dragon.dy += dragon.gravity;
+            dragon.y += dragon.dy;
+
+            // Ground collision
+            if (dragon.y >= 210) {
+                dragon.y = 210;
+                dragon.dy = 0;
+                dragon.grounded = true;
+            }
+
+            // Spawn Obstacles
+            if (frame % Math.max(55, Math.floor(110 - gameSpeed * 4)) === 0) {
+                spawnObstacle();
+            }
+
+            // Update Fireballs
+            for (let i = fireballs.length - 1; i >= 0; i--) {
+                fireballs[i].x += fireballs[i].speed;
+                if (fireballs[i].x > canvas.width) {
+                    fireballs.splice(i, 1);
+                }
+            }
+
+            // Update Obstacles & Check Collisions
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                let obs = obstacles[i];
+                obs.x -= gameSpeed;
+
+                // Fireball hits Knight
+                let destroyed = false;
+                for (let j = fireballs.length - 1; j >= 0; j--) {
+                    let fb = fireballs[j];
+                    if (
+                        fb.x + fb.radius > obs.x &&
+                        fb.x - fb.radius < obs.x + obs.width &&
+                        fb.y + fb.radius > obs.y &&
+                        fb.y - fb.radius < obs.y + obs.height
+                    ) {
+                        fireballs.splice(j, 1);
+                        if (obs.type === "knight") {
+                            obstacles.splice(i, 1);
+                            score += 25; // Bonus points for burning a knight
+                            destroyed = true;
+                        }
+                        break;
+                    }
+                }
+                if (destroyed) continue;
+
+                // Dragon hits Obstacle
+                if (
+                    dragon.x < obs.x + obs.width - 5 &&
+                    dragon.x + dragon.width - 5 > obs.x &&
+                    dragon.y < obs.y + obs.height - 5 &&
+                    dragon.y + dragon.height - 5 > obs.y
+                ) {
+                    isGameOver = true;
+                    if (score > highScore) highScore = Math.floor(score);
+                }
+
+                // Remove off-screen obstacles
+                if (obs.x + obs.width < 0) {
+                    obstacles.splice(i, 1);
+                }
+            }
+        }
+
+        function drawUI() {
+            // Ground line
+            ctx.fillStyle = "#e94560";
+            ctx.fillRect(0, 250, canvas.width, 50);
+
+            // Scoreboard
+            ctx.fillStyle = "#fff";
+            ctx.font = "bold 18px sans-serif";
+            ctx.fillText(`Score: ${Math.floor(score)}`, 20, 30);
+            ctx.fillText(`High Score: ${highScore}`, 150, 30);
+
+            // Fire cooldown indicator
+            ctx.fillStyle = dragon.fireCooldown <= 0 ? "#ff9f1c" : "#555";
+            ctx.fillText(dragon.fireCooldown <= 0 ? "🔥 FIRE READY [F]" : "🔥 RECHARGING...", 600, 30);
+
+            // Game Over Screen
+            if (isGameOver) {
+                ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.fillStyle = "#e94560";
+                ctx.font = "bold 40px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText("GAME OVER", canvas.width / 2, 130);
+
+                ctx.fillStyle = "#fff";
+                ctx.font = "18px sans-serif";
+                ctx.fillText("Press SPACE or ENTER to play again", canvas.width / 2, 175);
+                ctx.textAlign = "left";
+            }
+        }
+
+        function animate() {
+            if (isGameOver) {
+                drawUI();
+                return;
+            }
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            update();
+            drawDragon();
+            drawObstacles();
+            drawFireballs();
+            drawUI();
+            requestAnimationFrame(animate);
+        }
+
+        // Start game
+        animate();
+    </script>
+</body>
+</html>
+
